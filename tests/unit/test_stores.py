@@ -17,6 +17,7 @@ from time_machine import Traveller
 from litestar import Litestar, get
 from litestar.config.response_cache import ResponseCacheConfig
 from litestar.exceptions import ImproperlyConfiguredException
+from litestar.stores.base import StorageObject
 from litestar.stores.file import FileStore
 from litestar.stores.memory import MemoryStore
 from litestar.stores.redis import RedisStore
@@ -758,3 +759,20 @@ async def test_memory_max_size_counts_non_ascii_key() -> None:
     await store.set("a😀", b"12")
     assert await store.get("a😀") == b"12"
     assert await store.get("ab") is None
+
+
+@pytest.mark.parametrize("expires_in", [0, timedelta(0)])
+def test_storage_object_zero_expires_in(expires_in: int | timedelta) -> None:
+    obj = StorageObject.new(b"data", expires_in=expires_in)
+
+    assert obj.expires_at is not None
+    assert obj.expired is True
+
+
+@pytest.mark.parametrize("expires_in", [0, timedelta(0)])
+async def test_store_zero_expires_in(
+    memory_store: MemoryStore, file_store: FileStore, expires_in: int | timedelta
+) -> None:
+    for store in (memory_store, file_store):
+        await store.set("foo", b"bar", expires_in=expires_in)
+        assert await store.get("foo") is None
